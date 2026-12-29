@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,24 +31,16 @@ import com.mastiwul.telebot.data.BotStore
 import com.mastiwul.telebot.data.SavedBot
 import com.mastiwul.telebot.data.TelegramBotApi
 import com.mastiwul.telebot.data.WhitelistChat
+import com.mastiwul.telebot.ui.theme.*
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-private val TgBg = Color(0xFF0E1621)
-private val TgSurface = Color(0xFF17212B)
-private val TgAccent = Color(0xFF2AABEE)
-private val TgGreen = Color(0xFF4ADE80)
-private val TgYellow = Color(0xFFFACC15)
-private val TgRed = Color(0xFFF87171)
-private val TgSub = Color(0xFF7F91A4)
-
 private data class ParsedUpdate(
     val updateId: Long,
     val chatId: String,
     val chatTitle: String,
-    val isPrivate: Boolean,
     val fromId: String,
     val threadId: String,
     val text: String
@@ -68,6 +62,7 @@ fun BotManagerScreen() {
     var isLoading by remember { mutableStateOf(false) }
 
     val activeBot = bots.find { it.id == selectedBotId }
+    val webhookCount = bots.count { it.webhookUrl.isNotBlank() }
 
     fun saveAndRefresh(newList: List<SavedBot>) {
         bots = newList
@@ -84,6 +79,7 @@ fun BotManagerScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Header aksi cepat
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -91,33 +87,59 @@ fun BotManagerScreen() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Bot Manager Pro", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("${bots.size} bot tersimpan", style = MaterialTheme.typography.labelSmall, color = TgSub)
+                    Text(
+                        "Bot Manager Pro",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TgText
+                    )
+                    Text(
+                        "Token terenkripsi AES-256-GCM",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TgSub
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        if (isUnlocked) isUnlocked = false else showPinDialog = true
-                    }) {
+                    OutlinedButton(
+                        onClick = { if (isUnlocked) isUnlocked = false else showPinDialog = true },
+                        border = BorderStroke(1.dp, if (isUnlocked) TgGreen else TgBorder),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
                         Icon(
                             if (isUnlocked) Icons.Default.LockOpen else Icons.Default.Lock,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isUnlocked) TgGreen else TgSub
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isUnlocked) "Kunci" else "PIN")
+                        Text(if (isUnlocked) "Kunci" else "PIN", color = TgText, fontSize = 12.sp)
                     }
                     Button(
                         onClick = { showAddDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = TgAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = TgAccent),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Bot")
+                        Text("Bot", fontSize = 12.sp)
                     }
                 }
             }
         }
 
+        // Ringkasan 3 metrik
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetricTile("Total Bot", "${bots.size}", TgAccent, Modifier.weight(1f))
+                MetricTile("Webhook", "$webhookCount", TgYellow, Modifier.weight(1f))
+                MetricTile("Polling", "${bots.size - webhookCount}", TgGreen, Modifier.weight(1f))
+            }
+        }
+
+        // Pilih bot aktif
         if (bots.isNotEmpty()) {
             item {
                 Row(
@@ -130,19 +152,23 @@ fun BotManagerScreen() {
                         FilterChip(
                             selected = bot.id == selectedBotId,
                             onClick = { selectedBotId = bot.id; statusOutput = "" },
-                            label = { Text("@${bot.username}") }
+                            label = { Text("@${bot.username}", fontSize = 12.sp) }
                         )
                     }
                 }
             }
         } else {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
-                    Column(Modifier.padding(16.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Belum ada bot", fontWeight = FontWeight.Bold, color = TgAccent)
-                        Spacer(Modifier.height(4.dp))
                         Text(
-                            "Tekan tombol + Bot lalu tempel Bot Token dari @BotFather. Aplikasi akan memverifikasi otomatis via getMe.",
+                            "Tekan tombol + Bot lalu tempel Bot Token dari @BotFather. Verifikasi otomatis via getMe.",
                             color = TgSub,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -151,9 +177,15 @@ fun BotManagerScreen() {
             }
         }
 
+        // Kartu kontrol bot aktif
         if (activeBot != null) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(Modifier.padding(14.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -161,7 +193,7 @@ fun BotManagerScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(activeBot.name, fontWeight = FontWeight.Bold)
+                                Text(activeBot.name, fontWeight = FontWeight.Bold, color = TgText)
                                 val modeText = if (activeBot.webhookUrl.isNotBlank()) "Webhook" else "Polling"
                                 val pingText = if (activeBot.lastLatencyMs > 0) "${activeBot.lastLatencyMs} ms" else "belum di-ping"
                                 Text(
@@ -196,29 +228,62 @@ fun BotManagerScreen() {
 
                         Spacer(Modifier.height(6.dp))
                         val maskedToken = if (isUnlocked) activeBot.token else "${activeBot.token.take(8)}••••••••••••"
-                        Text(
-                            "Token: $maskedToken",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            color = TgSub,
-                            modifier = Modifier.clickable {
-                                if (isUnlocked) copyToClipboard(context, "Bot Token", activeBot.token)
-                                else Toast.makeText(context, "Buka kunci PIN dulu (default: 1234)", Toast.LENGTH_SHORT).show()
-                            }
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(TgSurfaceAlt, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (isUnlocked) copyToClipboard(context, "Bot Token", activeBot.token)
+                                    else Toast.makeText(context, "Buka kunci PIN dulu (default: 1234)", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                maskedToken,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                color = TgSub,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                if (isUnlocked) Icons.Default.ContentCopy else Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                tint = TgSub,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
 
                         Spacer(Modifier.height(10.dp))
-                        val subTabs = listOf("Profil", "Webhook", "Commands & Uji", "Inspector")
-                        ScrollableTabRow(
+                        val subTabs = listOf("Profil", "Webhook", "Cmd", "Inspector")
+                        TabRow(
                             selectedTabIndex = subTab,
-                            containerColor = TgSurface,
-                            edgePadding = 0.dp
+                            containerColor = Color.Transparent,
+                            contentColor = TgAccent,
+                            indicator = { tabPositions ->
+                                TabRowDefaults.SecondaryIndicator(
+                                    modifier = Modifier.tabIndicatorOffset(tabPositions[subTab]),
+                                    height = 2.dp,
+                                    color = TgAccent
+                                )
+                            },
+                            divider = { HorizontalDivider(color = TgBorder) }
                         ) {
                             subTabs.forEachIndexed { idx, title ->
                                 Tab(
                                     selected = subTab == idx,
                                     onClick = { subTab = idx },
-                                    text = { Text(title, fontSize = 12.sp) }
+                                    selectedContentColor = TgAccent,
+                                    unselectedContentColor = TgSub,
+                                    text = {
+                                        Text(
+                                            title,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (subTab == idx) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1
+                                        )
+                                    }
                                 )
                             }
                         }
@@ -252,17 +317,27 @@ fun BotManagerScreen() {
                         }
 
                         if (isLoading) {
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = TgAccent,
+                                trackColor = TgSurfaceAlt
+                            )
                         }
                     }
                 }
             }
         }
 
+        // Respon API
         if (statusOutput.isNotBlank()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1018))) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF0A1018),
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(Modifier.padding(12.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -294,11 +369,12 @@ fun BotManagerScreen() {
         var pinInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("Masukkan PIN Token") },
+            containerColor = TgSurface,
+            title = { Text("Masukkan PIN Token", color = TgText) },
             text = {
                 OutlinedTextField(
                     value = pinInput,
-                    onValueChange = { pinInput = it },
+                    onValueChange = { pinInput = it.filter { c -> c.isDigit() }.take(6) },
                     label = { Text("PIN (default: 1234)") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
@@ -306,7 +382,7 @@ fun BotManagerScreen() {
             },
             confirmButton = {
                 Button(onClick = {
-                    if (pinInput == store.getPin()) {
+                    if (store.verifyPin(pinInput)) {
                         isUnlocked = true
                         showPinDialog = false
                     } else {
@@ -314,7 +390,7 @@ fun BotManagerScreen() {
                     }
                 }) { Text("Buka") }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Batal", color = TgSub) } }
         )
     }
 
@@ -322,7 +398,8 @@ fun BotManagerScreen() {
         var tokenInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Tambah Bot Baru") },
+            containerColor = TgSurface,
+            title = { Text("Tambah Bot Baru", color = TgText) },
             text = {
                 OutlinedTextField(
                     value = tokenInput,
@@ -362,8 +439,23 @@ fun BotManagerScreen() {
                     }
                 }) { Text("Verifikasi & Simpan") }
             },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Batal", color = TgSub) } }
         )
+    }
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = TgSurface,
+        border = BorderStroke(1.dp, TgBorder)
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = color)
+            Text(label, fontSize = 11.sp, color = TgSub)
+        }
     }
 }
 
@@ -423,40 +515,48 @@ private fun WebhookSubTab(
                     onResult("setWebhook (${r.latencyMs} ms):\n${r.rawJson}")
                 }
             }, modifier = Modifier.weight(1f)) { Text("Set Webhook") }
-            OutlinedButton(onClick = {
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        onLoading(true)
+                        val r = TelegramBotApi.deleteWebhook(bot.token)
+                        onLoading(false)
+                        if (r.ok) {
+                            webhookUrl = ""
+                            onWebhookUpdated("")
+                        }
+                        onResult("deleteWebhook (${r.latencyMs} ms):\n${r.rawJson}")
+                    }
+                },
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.weight(1f)
+            ) { Text("Delete", color = TgRed) }
+        }
+        OutlinedButton(
+            onClick = {
                 scope.launch {
                     onLoading(true)
-                    val r = TelegramBotApi.deleteWebhook(bot.token)
+                    val r = TelegramBotApi.getWebhookInfo(bot.token)
                     onLoading(false)
                     if (r.ok) {
-                        webhookUrl = ""
-                        onWebhookUpdated("")
+                        val obj = runCatching { JSONObject(r.rawJson).optJSONObject("result") }.getOrNull()
+                        val activeUrl = obj?.optString("url", "").orEmpty()
+                        val pending = obj?.optInt("pending_update_count", 0) ?: 0
+                        val lastErr = obj?.optString("last_error_message", "").orEmpty()
+                        webhookUrl = activeUrl
+                        onWebhookUpdated(activeUrl)
+                        infoSummary = buildString {
+                            append("URL: ${activeUrl.ifBlank { "(tidak aktif / mode polling)" }}")
+                            append("\nPending updates: $pending")
+                            if (lastErr.isNotBlank()) append("\nLast error: $lastErr")
+                        }
                     }
-                    onResult("deleteWebhook (${r.latencyMs} ms):\n${r.rawJson}")
+                    onResult("getWebhookInfo (${r.latencyMs} ms):\n${r.rawJson}")
                 }
-            }, modifier = Modifier.weight(1f)) { Text("Delete") }
-        }
-        OutlinedButton(onClick = {
-            scope.launch {
-                onLoading(true)
-                val r = TelegramBotApi.getWebhookInfo(bot.token)
-                onLoading(false)
-                if (r.ok) {
-                    val obj = runCatching { JSONObject(r.rawJson).optJSONObject("result") }.getOrNull()
-                    val activeUrl = obj?.optString("url", "").orEmpty()
-                    val pending = obj?.optInt("pending_update_count", 0) ?: 0
-                    val lastErr = obj?.optString("last_error_message", "").orEmpty()
-                    webhookUrl = activeUrl
-                    onWebhookUpdated(activeUrl)
-                    infoSummary = buildString {
-                        append("URL: ${activeUrl.ifBlank { "(tidak aktif / mode polling)" }}")
-                        append("\nPending updates: $pending")
-                        if (lastErr.isNotBlank()) append("\nLast error: $lastErr")
-                    }
-                }
-                onResult("getWebhookInfo (${r.latencyMs} ms):\n${r.rawJson}")
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Cek getWebhookInfo") }
+            },
+            border = BorderStroke(1.dp, TgBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Cek getWebhookInfo", color = TgText) }
 
         if (infoSummary.isNotBlank()) {
             Text(
@@ -490,27 +590,31 @@ private fun CommandAndTestSubTab(
         OutlinedTextField(
             value = cmdInput,
             onValueChange = { cmdInput = it },
-            label = { Text("Commands (format: cmd - deskripsi)") },
+            label = { Text("Commands (cmd - deskripsi)") },
             modifier = Modifier.fillMaxWidth(),
             maxLines = 5
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                scope.launch {
-                    onLoading(true)
-                    val r = TelegramBotApi.getMyCommands(token)
-                    onLoading(false)
-                    if (r.ok) {
-                        val arr = runCatching { JSONObject(r.rawJson).optJSONArray("result") }.getOrNull() ?: JSONArray()
-                        val lines = (0 until arr.length()).map { i ->
-                            val o = arr.getJSONObject(i)
-                            "${o.optString("command")} - ${o.optString("description")}"
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        onLoading(true)
+                        val r = TelegramBotApi.getMyCommands(token)
+                        onLoading(false)
+                        if (r.ok) {
+                            val arr = runCatching { JSONObject(r.rawJson).optJSONArray("result") }.getOrNull() ?: JSONArray()
+                            val lines = (0 until arr.length()).map { i ->
+                                val o = arr.getJSONObject(i)
+                                "${o.optString("command")} - ${o.optString("description")}"
+                            }
+                            if (lines.isNotEmpty()) cmdInput = lines.joinToString("\n")
                         }
-                        if (lines.isNotEmpty()) cmdInput = lines.joinToString("\n")
+                        onResult("getMyCommands (${r.latencyMs} ms):\n${r.rawJson}")
                     }
-                    onResult("getMyCommands (${r.latencyMs} ms):\n${r.rawJson}")
-                }
-            }, modifier = Modifier.weight(1f)) { Text("Tarik") }
+                },
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.weight(1f)
+            ) { Text("Tarik", color = TgText) }
             Button(onClick = {
                 val pairs = cmdInput.lines().mapNotNull { line ->
                     val parts = line.split("-", limit = 2)
@@ -525,7 +629,7 @@ private fun CommandAndTestSubTab(
             }, modifier = Modifier.weight(1f)) { Text("Simpan") }
         }
 
-        HorizontalDivider()
+        HorizontalDivider(color = TgBorder)
         if (whitelist.isNotEmpty()) {
             Row(
                 Modifier
@@ -569,7 +673,7 @@ private fun InspectorSubTab(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Menarik update terakhir via getUpdates untuk membaca chat_id, from_id, dan langsung tambah ke Whitelist.",
+            "Tarik update terakhir via getUpdates untuk membaca chat_id, from_id, dan tambah langsung ke Whitelist.",
             style = MaterialTheme.typography.bodySmall,
             color = TgSub
         )
@@ -591,45 +695,46 @@ private fun InspectorSubTab(
         }, modifier = Modifier.fillMaxWidth()) { Text("Tarik getUpdates (15 terakhir)") }
 
         parsedUpdates.forEach { u ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0A1018), RoundedCornerShape(8.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF0A1018),
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(u.chatTitle, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TgAccent)
-                    Text("#${u.updateId}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = TgSub)
-                }
-                Text(
-                    "chat_id: ${u.chatId} • from_id: ${u.fromId}" + if (u.threadId.isNotBlank()) " • thread: ${u.threadId}" else "",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = TgGreen
-                )
-                if (u.text.isNotBlank()) {
-                    Text(u.text.take(160), fontSize = 12.sp, color = Color(0xFFD1D5DB))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { copyToClipboard(context, "Chat ID", u.chatId) }) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Salin ID", fontSize = 11.sp)
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(u.chatTitle, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TgAccent)
+                        Text("#${u.updateId}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = TgSub)
                     }
-                    Button(
-                        onClick = {
+                    Text(
+                        "chat_id: ${u.chatId} • from_id: ${u.fromId}" + if (u.threadId.isNotBlank()) " • thread: ${u.threadId}" else "",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = TgGreen
+                    )
+                    if (u.text.isNotBlank()) {
+                        Text(u.text.take(160), fontSize = 12.sp, color = TgText)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { copyToClipboard(context, "Chat ID", u.chatId) },
+                            border = BorderStroke(1.dp, TgBorder)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp), tint = TgText)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Salin ID", fontSize = 11.sp, color = TgText)
+                        }
+                        Button(onClick = {
                             val current = store.loadWhitelist()
                             val newItem = WhitelistChat(u.chatId, u.chatTitle, false)
                             store.saveWhitelist(current.filterNot { it.chatId == u.chatId } + newItem)
                             AppLogStore.add("IN", "Whitelist +1", "${newItem.label} (${newItem.chatId})")
                             Toast.makeText(context, "${u.chatTitle} masuk Whitelist", Toast.LENGTH_SHORT).show()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = TgAccent)
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("+ Whitelist", fontSize = 11.sp)
+                        }) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("+ Whitelist", fontSize = 11.sp)
+                        }
                     }
                 }
             }
@@ -649,7 +754,6 @@ private fun parseUpdatesArray(arr: JSONArray): List<ParsedUpdate> {
         val chat = msg.optJSONObject("chat") ?: continue
         val from = msg.optJSONObject("from")
         val chatId = chat.optLong("id").toString()
-        val type = chat.optString("type", "")
         val title = chat.optString("title").ifBlank {
             listOf(chat.optString("first_name"), chat.optString("last_name"))
                 .filter { it.isNotBlank() }.joinToString(" ")
@@ -662,7 +766,6 @@ private fun parseUpdatesArray(arr: JSONArray): List<ParsedUpdate> {
                 updateId = item.optLong("update_id"),
                 chatId = chatId,
                 chatTitle = title,
-                isPrivate = type == "private",
                 fromId = from?.optLong("id")?.toString().orEmpty().ifBlank { "-" },
                 threadId = thread,
                 text = text
