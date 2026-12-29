@@ -1,8 +1,11 @@
 package com.mastiwul.telebot
 
+import android.app.Activity
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -18,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +49,25 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeleBotApp() {
-    var selectedTab by remember { mutableIntStateOf(1) }
+    val context = LocalContext.current
+    var selectedTab by remember { mutableIntStateOf(1) } // default ke tab Bot
+    var lastBackPress by remember { mutableLongStateOf(0L) }
+
+    // Back handler: pindah ke tab Bot dulu, tekan 2x untuk keluar
+    BackHandler {
+        if (selectedTab != 1) {
+            selectedTab = 1
+        } else {
+            val now = System.currentTimeMillis()
+            if (now - lastBackPress < 2000L) {
+                (context as? Activity)?.finish()
+            } else {
+                lastBackPress = now
+                Toast.makeText(context, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val tabs = listOf(
         "Chat" to Icons.Default.Chat,
         "Bot" to Icons.Default.SmartToy,
