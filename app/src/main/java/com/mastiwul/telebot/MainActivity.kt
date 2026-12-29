@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mastiwul.telebot.ui.BotManagerScreen
+import com.mastiwul.telebot.ui.ChatWhitelistScreen
+import com.mastiwul.telebot.ui.LogConsoleScreen
 
 private val TgBg = Color(0xFF0E1621)
 private val TgSurface = Color(0xFF17212B)
@@ -96,23 +98,13 @@ fun TeleBotApp() {
                 .padding(padding)
         ) {
             when (selectedTab) {
-                0 -> Box(Modifier.padding(16.dp)) {
-                    PlaceholderCard(
-                        "Chat & Whitelist",
-                        "Siap diisi filter Whitelist, Bot Saja, & integrasi @BotFather di Tahap 3."
-                    )
-                }
+                0 -> ChatWhitelistScreen()
                 1 -> BotManagerScreen()
-                2 -> Box(Modifier.padding(16.dp)) {
-                    PlaceholderCard(
-                        "Live Log Console",
-                        "Siap menampilkan log masuk/keluar, webhook, dan error secara real-time di Tahap 3."
-                    )
-                }
+                2 -> LogConsoleScreen()
                 3 -> Box(Modifier.padding(16.dp)) {
                     PlaceholderCard(
                         "Akun & Keamanan",
-                        "Siap diisi PIN lock token, EncryptedSharedPreferences, dan opsi login TDLib."
+                        "Siap diisi ganti PIN, status kunci, dan integrasi TDLib (Tahap 4)."
                     )
                 }
             }
