@@ -80,4 +80,16 @@ class BotStore(context: Context) {
 
     fun getPin(): String = prefs.getString("app_pin", "1234") ?: "1234"
     fun setPin(pin: String) = prefs.edit().putString("app_pin", pin).apply()
+
+    fun getApiId(): String = prefs.getString("tg_api_id", "") ?: ""
+    fun setApiId(v: String) = prefs.edit().putString("tg_api_id", v.trim()).apply()
+
+    fun getApiHash(): String = prefs.getString("tg_api_hash", "") ?: ""
+    fun setApiHash(v: String) = prefs.edit().putString("tg_api_hash", v.trim()).apply()
+
+    fun getPhone(): String = prefs.getString("tg_phone", "") ?: ""
+    fun setPhone(v: String) = prefs.edit().putString("tg_phone", v.trim()).apply()
+
+    fun isTdlibLoggedIn(): Boolean = prefs.getBoolean("tdlib_logged_in", false)
+    fun setTdlibLoggedIn(v: Boolean) = prefs.edit().putBoolean("tdlib_logged_in", v).apply()
 }
