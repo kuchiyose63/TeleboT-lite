@@ -3,18 +3,15 @@ package com.mastiwul.telebot
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import com.mastiwul.telebot.ui.AccountScreen
 import com.mastiwul.telebot.ui.BotManagerScreen
 import com.mastiwul.telebot.ui.ChatWhitelistScreen
 import com.mastiwul.telebot.ui.LogConsoleScreen
@@ -47,7 +44,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeleBotApp() {
-    var selectedTab by remember { mutableIntStateOf(1) } // default ke tab Bot
+    var selectedTab by remember { mutableIntStateOf(1) }
     val tabs = listOf(
         "Chat" to Icons.Default.Chat,
         "Bot" to Icons.Default.SmartToy,
@@ -101,28 +98,8 @@ fun TeleBotApp() {
                 0 -> ChatWhitelistScreen()
                 1 -> BotManagerScreen()
                 2 -> LogConsoleScreen()
-                3 -> Box(Modifier.padding(16.dp)) {
-                    PlaceholderCard(
-                        "Akun & Keamanan",
-                        "Siap diisi ganti PIN, status kunci, dan integrasi TDLib (Tahap 4)."
-                    )
-                }
+                3 -> AccountScreen()
             }
         }
-    }
-}
-
-@Composable
-fun PlaceholderCard(title: String, desc: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(TgSurface, RoundedCornerShape(16.dp))
-            .padding(20.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TgAccent)
-        Spacer(Modifier.height(8.dp))
-        Text(desc, style = MaterialTheme.typography.bodyMedium, color = TgSub)
     }
 }
