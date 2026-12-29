@@ -1,6 +1,10 @@
 package com.mastiwul.telebot.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
@@ -28,16 +33,10 @@ import com.mastiwul.telebot.data.AppLogStore
 import com.mastiwul.telebot.data.BotStore
 import com.mastiwul.telebot.data.TelegramBotApi
 import com.mastiwul.telebot.data.WhitelistChat
+import com.mastiwul.telebot.ui.theme.*
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-
-private val TgBg = Color(0xFF0E1621)
-private val TgSurface = Color(0xFF17212B)
-private val TgAccent = Color(0xFF2AABEE)
-private val TgGreen = Color(0xFF4ADE80)
-private val TgSub = Color(0xFF7F91A4)
-private val TgRed = Color(0xFFF87171)
 
 private data class ChatBubble(
     val sender: String,
@@ -80,16 +79,17 @@ fun ChatWhitelistScreen() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("Chat Whitelist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${chats.size} chat dipilih", style = MaterialTheme.typography.labelSmall, color = TgSub)
+                Text("Chat Whitelist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TgText)
+                Text("${chats.size} chat tersimpan", style = MaterialTheme.typography.labelSmall, color = TgSub)
             }
             Button(
                 onClick = { showAddDialog = true },
-                colors = ButtonDefaults.buttonColors(containerColor = TgAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = TgAccent),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Chat ID")
+                Text("Chat ID", fontSize = 12.sp)
             }
         }
 
@@ -118,7 +118,12 @@ fun ChatWhitelistScreen() {
         }
 
         if (displayed.isEmpty()) {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TgSurface,
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
                     "Belum ada Chat ID di Whitelist. Tambahkan manual atau pakai tombol + Whitelist di Tab Bot → Inspector.",
                     modifier = Modifier.padding(16.dp),
@@ -129,28 +134,40 @@ fun ChatWhitelistScreen() {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(displayed, key = { it.chatId }) { item ->
-                    Row(
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = TgSurface,
+                        border = BorderStroke(1.dp, TgBorder),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(TgSurface, RoundedCornerShape(12.dp))
                             .clickable { sendTarget = item }
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.label, fontWeight = FontWeight.Bold)
-                            Text(
-                                "ID: ${item.chatId}" + if (item.isBot) " • Bot" else "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TgSub
-                            )
-                        }
-                        IconButton(onClick = { sendTarget = item }) {
-                            Icon(Icons.Default.Send, contentDescription = "Buka Chat", tint = TgAccent)
-                        }
-                        IconButton(onClick = { saveList(chats.filterNot { it.chatId == item.chatId }) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = TgRed)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.label, fontWeight = FontWeight.Bold, color = TgText)
+                                Text(
+                                    "ID: ${item.chatId}" + if (item.isBot) " • Bot" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TgSub
+                                )
+                            }
+                            IconButton(onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Chat ID", item.chatId))
+                                Toast.makeText(context, "Chat ID disalin", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Salin ID", tint = TgSub, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { sendTarget = item }) {
+                                Icon(Icons.Default.Send, contentDescription = "Buka Chat", tint = TgAccent, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { saveList(chats.filterNot { it.chatId == item.chatId }) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = TgRed, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -164,14 +181,15 @@ fun ChatWhitelistScreen() {
         var isBot by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Tambah Whitelist") },
+            containerColor = TgSurface,
+            title = { Text("Tambah Whitelist", color = TgText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = chatId, onValueChange = { chatId = it }, label = { Text("Chat ID (mis. -100123...)") }, singleLine = true)
                     OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label (mis. Grup Log Bot)") }, singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isBot, onCheckedChange = { isBot = it })
-                        Text("Tandai sebagai Bot")
+                        Text("Tandai sebagai Bot", color = TgText)
                     }
                 }
             },
@@ -186,7 +204,7 @@ fun ChatWhitelistScreen() {
                     }
                 }) { Text("Simpan") }
             },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Batal") } }
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Batal", color = TgSub) } }
         )
     }
 
@@ -197,13 +215,14 @@ fun ChatWhitelistScreen() {
 
         AlertDialog(
             onDismissRequest = { sendTarget = null },
+            containerColor = TgSurface,
             title = {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(target.label, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(target.label, fontSize = 16.sp, color = TgText, modifier = Modifier.weight(1f))
                     IconButton(
                         enabled = activeBot != null,
                         onClick = {
@@ -253,17 +272,16 @@ fun ChatWhitelistScreen() {
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             bubbles.forEach { b ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            if (b.outgoing) TgAccent.copy(alpha = 0.22f) else Color(0xFF0A1018),
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .padding(8.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (b.outgoing) TgAccentSoft else Color(0xFF0A1018),
+                                    border = BorderStroke(1.dp, TgBorder),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(b.sender, fontSize = 10.sp, color = if (b.outgoing) TgGreen else TgAccent, fontWeight = FontWeight.Bold)
-                                    Text(b.text, fontSize = 12.sp, color = Color(0xFFE5E7EB))
+                                    Column(Modifier.padding(8.dp)) {
+                                        Text(b.sender, fontSize = 10.sp, color = if (b.outgoing) TgGreen else TgAccent, fontWeight = FontWeight.Bold)
+                                        Text(b.text, fontSize = 12.sp, color = TgText)
+                                    }
                                 }
                             }
                         }
@@ -301,7 +319,7 @@ fun ChatWhitelistScreen() {
                     }
                 ) { Text("Kirim") }
             },
-            dismissButton = { TextButton(onClick = { sendTarget = null }) { Text("Tutup") } }
+            dismissButton = { TextButton(onClick = { sendTarget = null }) { Text("Tutup", color = TgSub) } }
         )
     }
 }
