@@ -1,19 +1,8 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
-val versionPropsFile = rootProject.file("version.properties")
-val versionProps = Properties().apply {
-    if (versionPropsFile.exists()) versionPropsFile.inputStream().use { load(it) }
-}
-val vMajor = versionProps.getProperty("VERSION_MAJOR", "1").toInt()
-val vMinor = versionProps.getProperty("VERSION_MINOR", "0").toInt()
-val vPatch = versionProps.getProperty("VERSION_PATCH", "0").toInt()
-val vBuild = versionProps.getProperty("BUILD_NUMBER", "1").toInt()
 
 android {
     namespace = "com.mastiwul.telebot"
@@ -23,22 +12,34 @@ android {
         applicationId = "com.mastiwul.telebot"
         minSdk = 26
         targetSdk = 36
-        versionCode = vBuild
-        versionName = "1.1.1"
+        versionCode = 1
+        versionName = "1.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
     }
 
+    val ksFile = listOfNotNull(
+        System.getenv("KEYSTORE_PATH"),
+        "release.keystore",
+        "release.jks"
+    ).filter { it.isNotBlank() }
+        .map { file(it) }
+        .firstOrNull { it.exists() && it.length() > 0L }
+
+    val ksPass = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val kAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val kPass = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: ksPass
+
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+            if (ksFile != null && ksPass != null && kAlias != null) {
+                storeFile = ksFile
+                storePassword = ksPass
+                keyAlias = kAlias
+                keyPassword = kPass
             }
         }
     }
@@ -51,9 +52,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val releaseSign = signingConfigs.getByName("release")
-            if (releaseSign.storeFile != null) {
-                signingConfig = releaseSign
+            if (ksFile != null && ksPass != null && kAlias != null) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -69,6 +69,16 @@ android {
         compose = true
         buildConfig = true
     }
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1"
+            )
+        }
+    }
 }
 
 dependencies {
@@ -82,7 +92,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Siap dipakai di Tahap 2 (Bot API live)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
