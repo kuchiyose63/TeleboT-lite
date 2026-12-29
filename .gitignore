@@ -1,0 +1,60 @@
+# === Kredensial, Signing & Environment (WAJIB) ===
+local.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pepk
+*.pk8
+*.pem
+*.key
+release.keystore
+# Aktifkan baris di bawah jika memakai Firebase dan tidak ingin di-commit
+# google-services.json
+
+# === Gradle & Build Artifacts ===
+.gradle/
+.kotlin/
+build/
+app/build/
+app/release/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.bin
+!gradle/wrapper/gradle-wrapper.jar
+
+# === Native / NDK ===
+.externalNativeBuild/
+.cxx/
+obj/
+
+# === Android Studio / IntelliJ ===
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+
+# === Laporan Audit & Log Sementara ===
+*.log
+hs_err_pid*
+replay_pid*
+gitleaks-report.*
+lint-results*.html
+lint-results*.xml
+
+# === OS & Editor Junk ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
