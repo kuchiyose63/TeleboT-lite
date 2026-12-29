@@ -13,6 +13,12 @@ data class SavedBot(
     val lastLatencyMs: Long = 0L
 )
 
+data class WhitelistChat(
+    val chatId: String,
+    val label: String,
+    val isBot: Boolean = false
+)
+
 class BotStore(context: Context) {
     private val prefs = context.getSharedPreferences("telebot_store", Context.MODE_PRIVATE)
 
@@ -45,6 +51,31 @@ class BotStore(context: Context) {
             })
         }
         prefs.edit().putString("bots_json", arr.toString()).apply()
+    }
+
+    fun loadWhitelist(): List<WhitelistChat> {
+        val raw = prefs.getString("whitelist_json", "[]") ?: "[]"
+        val arr = JSONArray(raw)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            WhitelistChat(
+                chatId = o.optString("chatId"),
+                label = o.optString("label"),
+                isBot = o.optBoolean("isBot", false)
+            )
+        }
+    }
+
+    fun saveWhitelist(list: List<WhitelistChat>) {
+        val arr = JSONArray()
+        list.forEach { c ->
+            arr.put(JSONObject().apply {
+                put("chatId", c.chatId)
+                put("label", c.label)
+                put("isBot", c.isBot)
+            })
+        }
+        prefs.edit().putString("whitelist_json", arr.toString()).apply()
     }
 
     fun getPin(): String = prefs.getString("app_pin", "1234") ?: "1234"
