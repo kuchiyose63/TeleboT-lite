@@ -5,6 +5,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Lingkaran badge gelap dengan garis halus cyan -->
     <path
         android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z"
         android:fillColor="#162433"
@@ -12,6 +13,7 @@
         android:strokeWidth="2"
         android:strokeAlpha="0.5" />
 
+    <!-- Pesawat kertas two-tone -->
     <path
         android:pathData="M72.5,38 L35.5,53 L47.5,57.5 Z"
         android:fillColor="#FFFFFF" />
@@ -25,6 +27,7 @@
         android:pathData="M72.5,38 L56.5,62.5 L66.5,69.5 Z"
         android:fillColor="#E8F4FD" />
 
+    <!-- Indikator online bot -->
     <path
         android:pathData="M74.5,28 A5.5,5.5 0 1,0 74.5,39 A5.5,5.5 0 1,0 74.5,28 Z"
         android:fillColor="#101B29" />
