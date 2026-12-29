@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +35,7 @@ import com.mastiwul.telebot.data.SavedBot
 import com.mastiwul.telebot.data.TdlibBridge
 import com.mastiwul.telebot.data.TelegramBotApi
 import com.mastiwul.telebot.ui.theme.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
@@ -50,7 +54,7 @@ private val botFatherCommands = listOf(
 )
 
 @Composable
-fun AccountScreen() {
+fun AccountScreen(onLogout: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { BotStore(context) }
     val scope = rememberCoroutineScope()
@@ -58,14 +62,24 @@ fun AccountScreen() {
     val tdlibReady = remember { TdlibBridge.isNativeLibraryBundled() }
     var apiId by remember { mutableStateOf(store.getApiId()) }
     var apiHash by remember { mutableStateOf(store.getApiHash()) }
+    val phone = remember { store.getPhone() }
+
     var newPin by remember { mutableStateOf("") }
     var pasteText by remember { mutableStateOf("") }
     var detectedToken by remember { mutableStateOf<String?>(null) }
 
-    // Dropdown / expandable state
-    var showCreds by remember { mutableStateOf(false) }
-    var showPinBox by remember { mutableStateOf(false) }
+    // Collapsible & PIN popup state
     var showCommands by remember { mutableStateOf(true) }
+    var showCreds by remember { mutableStateOf(false) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showPinBox by remember { mutableStateOf(false) }
+
+    // Trigger stagger animation
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(60)
+        revealed = true
+    }
 
     fun sendToBotFather(cmd: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -84,132 +98,230 @@ fun AccountScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Status TDLib
+        // 1. Status Sesi & TDLib
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = TgSurface,
-                border = BorderStroke(1.dp, TgBorder),
-                modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = revealed,
+                enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { 24 }
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            if (tdlibReady) Icons.Default.Verified else Icons.Default.Info,
-                            contentDescription = null,
-                            tint = if (tdlibReady) TgGreen else TgYellow,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            if (tdlibReady) "TDLib Native Aktif (arm64-v8a)" else "Mode Ringan (Bot API Saja)",
-                            fontWeight = FontWeight.Bold,
-                            color = TgText,
-                            fontSize = 14.sp
-                        )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(
+                                    if (tdlibReady) Icons.Default.Verified else Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = if (tdlibReady) TgGreen else TgYellow,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    if (phone.isNotBlank()) phone else "Sesi Aktif",
+                                    fontWeight = FontWeight.Bold,
+                                    color = TgText,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Text(
+                                if (tdlibReady) "TDLib Native Aktif" else "Mode Ringan • AES-256-GCM",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TgSub
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onLogout,
+                            border = BorderStroke(1.dp, TgBorder),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("Keluar", color = TgRed, fontSize = 12.sp) }
                     }
-                    Text(
-                        if (tdlibReady)
-                            "libtdjni.so terdeteksi. Siap dipakai kirim command langsung ke @BotFather."
-                        else
-                            "Command @BotFather di bawah akan otomatis menyalin perintah & membuka @BotFather.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TgSub
-                    )
                 }
             }
         }
 
-        // 2. Menu Command @BotFather (Collapsible, default terbuka)
+        // 2. Menu Command @BotFather
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = TgSurface,
-                border = BorderStroke(1.dp, TgBorder),
-                modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = revealed,
+                enter = fadeIn(tween(340, delayMillis = 80)) + slideInVertically(tween(340, delayMillis = 80)) { 28 }
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showCommands = !showCommands },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Menu Command @BotFather", fontWeight = FontWeight.Bold, color = TgAccent)
-                            Text("Tap untuk salin & buka @BotFather", style = MaterialTheme.typography.labelSmall, color = TgSub)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showCommands = !showCommands },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Menu Command @BotFather", fontWeight = FontWeight.Bold, color = TgAccent)
+                                Text("Tap untuk salin & buka @BotFather", style = MaterialTheme.typography.labelSmall, color = TgSub)
+                            }
+                            Icon(
+                                if (showCommands) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = TgSub
+                            )
                         }
-                        Icon(
-                            if (showCommands) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null,
-                            tint = TgSub
-                        )
-                    }
 
-                    AnimatedVisibility(visible = showCommands) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            botFatherCommands.chunked(2).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowItems.forEach { (cmd, desc) ->
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = TgSurfaceAlt,
-                                            border = BorderStroke(1.dp, TgBorder),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clickable { sendToBotFather(cmd) }
-                                        ) {
-                                            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                                Text(cmd, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TgAccent)
-                                                Text(desc, fontSize = 10.sp, color = TgSub, maxLines = 1)
+                        AnimatedVisibility(visible = showCommands) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                botFatherCommands.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { (cmd, desc) ->
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = TgSurfaceAlt,
+                                                border = BorderStroke(1.dp, TgBorder),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { sendToBotFather(cmd) }
+                                            ) {
+                                                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                    Text(cmd, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TgAccent)
+                                                    Text(desc, fontSize = 10.sp, color = TgSub, maxLines = 1)
+                                                }
                                             }
                                         }
+                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                                     }
-                                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                                }
+
+                                HorizontalDivider(color = TgBorder, modifier = Modifier.padding(vertical = 4.dp))
+                                OutlinedTextField(
+                                    value = pasteText,
+                                    onValueChange = {
+                                        pasteText = it
+                                        detectedToken = TdlibBridge.extractBotToken(it)
+                                    },
+                                    label = { Text("Tempel balasan @BotFather (auto token)") },
+                                    maxLines = 3,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                detectedToken?.let { tok ->
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = TelegramBotApi.getMe(tok)
+                                                if (res.ok) {
+                                                    val obj = JSONObject(res.rawJson).getJSONObject("result")
+                                                    val bot = SavedBot(
+                                                        id = UUID.randomUUID().toString(),
+                                                        name = obj.optString("first_name", "Bot"),
+                                                        username = obj.optString("username", "unknown"),
+                                                        token = tok,
+                                                        lastLatencyMs = res.latencyMs
+                                                    )
+                                                    store.saveBots(store.loadBots() + bot)
+                                                    AppLogStore.add("IN", "Auto-Token", "Berhasil simpan @${bot.username}")
+                                                    Toast.makeText(context, "Berhasil simpan @${bot.username}!", Toast.LENGTH_SHORT).show()
+                                                    pasteText = ""
+                                                    detectedToken = null
+                                                } else {
+                                                    Toast.makeText(context, "Token tidak valid: ${res.description}", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TgGreen)
+                                    ) { Text("Token Terdeteksi! Simpan ke Tab Bot", color = Color.Black, fontWeight = FontWeight.Bold) }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
 
-                            HorizontalDivider(color = TgBorder, modifier = Modifier.padding(vertical = 4.dp))
-                            OutlinedTextField(
-                                value = pasteText,
-                                onValueChange = {
-                                    pasteText = it
-                                    detectedToken = TdlibBridge.extractBotToken(it)
+        // 3. Kredensial TDLib (Wajib Popup PIN saat dibuka)
+        item {
+            AnimatedVisibility(
+                visible = revealed,
+                enter = fadeIn(tween(360, delayMillis = 160)) + slideInVertically(tween(360, delayMillis = 160)) { 30 }
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (showCreds) showCreds = false
+                                    else showPinDialog = true
                                 },
-                                label = { Text("Tempel balasan @BotFather (auto token)") },
-                                maxLines = 3,
-                                modifier = Modifier.fillMaxWidth()
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(
+                                        if (showCreds) Icons.Default.LockOpen else Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = if (showCreds) TgGreen else TgSub,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text("Kredensial TDLib (my.telegram.org)", fontWeight = FontWeight.Bold, color = TgText, fontSize = 14.sp)
+                                }
+                                Text(
+                                    if (apiId.isNotBlank() && apiHash.isNotBlank()) "Terenkripsi AES-256-GCM • ketuk + PIN" else "Belum diisi • ketuk + PIN",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (apiId.isNotBlank() && apiHash.isNotBlank()) TgGreen else TgSub
+                                )
+                            }
+                            Icon(
+                                if (showCreds) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = TgSub
                             )
-                            detectedToken?.let { tok ->
+                        }
+
+                        AnimatedVisibility(visible = showCreds) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = apiId,
+                                    onValueChange = { apiId = it },
+                                    label = { Text("api_id") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = apiHash,
+                                    onValueChange = { apiHash = it },
+                                    label = { Text("api_hash (dienkripsi AES-256-GCM)") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 Button(
                                     onClick = {
-                                        scope.launch {
-                                            val res = TelegramBotApi.getMe(tok)
-                                            if (res.ok) {
-                                                val obj = JSONObject(res.rawJson).getJSONObject("result")
-                                                val bot = SavedBot(
-                                                    id = UUID.randomUUID().toString(),
-                                                    name = obj.optString("first_name", "Bot"),
-                                                    username = obj.optString("username", "unknown"),
-                                                    token = tok,
-                                                    lastLatencyMs = res.latencyMs
-                                                )
-                                                store.saveBots(store.loadBots() + bot)
-                                                AppLogStore.add("IN", "Auto-Token", "Berhasil simpan @${bot.username}")
-                                                Toast.makeText(context, "Berhasil simpan @${bot.username}!", Toast.LENGTH_SHORT).show()
-                                                pasteText = ""
-                                                detectedToken = null
-                                            } else {
-                                                Toast.makeText(context, "Token tidak valid: ${res.description}", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        store.setApiId(apiId)
+                                        store.setApiHash(apiHash)
+                                        AppLogStore.add("IN", "TDLib Config", "api_id & api_hash disimpan terenkripsi")
+                                        Toast.makeText(context, "Kredensial disimpan", Toast.LENGTH_SHORT).show()
+                                        showCreds = false
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = TgGreen)
-                                ) { Text("Token Terdeteksi! Simpan ke Tab Bot", color = Color.Black, fontWeight = FontWeight.Bold) }
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Simpan & Kunci") }
                             }
                         }
                     }
@@ -217,124 +329,97 @@ fun AccountScreen() {
             }
         }
 
-        // 3. Kredensial TDLib (Dropdown / Collapsible, default tertutup)
+        // 4. Keamanan PIN
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = TgSurface,
-                border = BorderStroke(1.dp, TgBorder),
-                modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = revealed,
+                enter = fadeIn(tween(380, delayMillis = 220)) + slideInVertically(tween(380, delayMillis = 220)) { 30 }
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showCreds = !showCreds },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Kredensial TDLib (my.telegram.org)", fontWeight = FontWeight.Bold, color = TgText, fontSize = 14.sp)
-                            Text(
-                                if (apiId.isNotBlank() && apiHash.isNotBlank()) "Tersimpan (terenkripsi)" else "Belum diisi • ketuk untuk buka",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (apiId.isNotBlank() && apiHash.isNotBlank()) TgGreen else TgSub
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TgSurface,
+                    border = BorderStroke(1.dp, TgBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showPinBox = !showPinBox },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Keamanan Token (PIN SHA-256)", fontWeight = FontWeight.Bold, color = TgText, fontSize = 14.sp)
+                                Text("Ketuk untuk ubah PIN", style = MaterialTheme.typography.labelSmall, color = TgSub)
+                            }
+                            Icon(
+                                if (showPinBox) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = TgSub
                             )
                         }
-                        Icon(
-                            if (showCreds) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null,
-                            tint = TgSub
-                        )
-                    }
 
-                    AnimatedVisibility(visible = showCreds) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = apiId,
-                                onValueChange = { apiId = it },
-                                label = { Text("api_id") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = apiHash,
-                                onValueChange = { apiHash = it },
-                                label = { Text("api_hash (dienkripsi AES-256-GCM)") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    store.setApiId(apiId)
-                                    store.setApiHash(apiHash)
-                                    AppLogStore.add("IN", "TDLib Config", "api_id & api_hash disimpan terenkripsi")
-                                    Toast.makeText(context, "Kredensial disimpan", Toast.LENGTH_SHORT).show()
-                                    showCreds = false
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Simpan Kredensial") }
+                        AnimatedVisibility(visible = showPinBox) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = newPin,
+                                    onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(6) },
+                                    label = { Text("PIN Baru (4-6 angka)") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        if (newPin.length >= 4) {
+                                            store.setPin(newPin)
+                                            newPin = ""
+                                            Toast.makeText(context, "PIN berhasil diubah", Toast.LENGTH_SHORT).show()
+                                            showPinBox = false
+                                        } else {
+                                            Toast.makeText(context, "Minimal 4 angka", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Simpan PIN Baru") }
+                            }
                         }
                     }
                 }
             }
         }
+    }
 
-        // 4. Keamanan PIN (Dropdown / Collapsible, default tertutup)
-        item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = TgSurface,
-                border = BorderStroke(1.dp, TgBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showPinBox = !showPinBox },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Keamanan Token (PIN SHA-256)", fontWeight = FontWeight.Bold, color = TgText, fontSize = 14.sp)
-                            Text("Ketuk untuk ubah PIN", style = MaterialTheme.typography.labelSmall, color = TgSub)
-                        }
-                        Icon(
-                            if (showPinBox) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = null,
-                            tint = TgSub
-                        )
+    // Popup PIN untuk membuka Kredensial TDLib
+    if (showPinDialog) {
+        var pinInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            containerColor = TgSurface,
+            title = { Text("Verifikasi PIN Kredensial", color = TgText) },
+            text = {
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { pinInput = it.filter { c -> c.isDigit() }.take(6) },
+                    label = { Text("PIN (default: 1234)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (store.verifyPin(pinInput)) {
+                        showCreds = true
+                        showPinDialog = false
+                    } else {
+                        Toast.makeText(context, "PIN salah", Toast.LENGTH_SHORT).show()
                     }
-
-                    AnimatedVisibility(visible = showPinBox) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = newPin,
-                                onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(6) },
-                                label = { Text("PIN Baru (4-6 angka)") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    if (newPin.length >= 4) {
-                                        store.setPin(newPin)
-                                        newPin = ""
-                                        Toast.makeText(context, "PIN berhasil diubah", Toast.LENGTH_SHORT).show()
-                                        showPinBox = false
-                                    } else {
-                                        Toast.makeText(context, "Minimal 4 angka", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Simpan PIN Baru") }
-                        }
-                    }
-                }
+                }) { Text("Buka") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPinDialog = false }) { Text("Batal", color = TgSub) }
             }
-        }
+        )
     }
 }
