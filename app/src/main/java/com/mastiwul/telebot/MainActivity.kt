@@ -8,6 +8,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -25,10 +27,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mastiwul.telebot.data.BotStore
 import com.mastiwul.telebot.ui.AccountScreen
 import com.mastiwul.telebot.ui.BotManagerScreen
 import com.mastiwul.telebot.ui.ChatWhitelistScreen
 import com.mastiwul.telebot.ui.LogConsoleScreen
+import com.mastiwul.telebot.ui.LoginGateScreen
 import com.mastiwul.telebot.ui.theme.*
 
 class MainActivity : ComponentActivity() {
@@ -40,20 +44,44 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TeleBotTheme {
-                TeleBotApp()
+                TeleBotRoot()
             }
+        }
+    }
+}
+
+@Composable
+fun TeleBotRoot() {
+    val context = LocalContext.current
+    val store = remember { BotStore(context) }
+    var isLoggedIn by remember { mutableStateOf(store.isTdlibLoggedIn()) }
+
+    AnimatedContent(
+        targetState = isLoggedIn,
+        transitionSpec = {
+            (fadeIn(tween(340)) + scaleIn(tween(340), initialScale = 0.94f))
+                .togetherWith(fadeOut(tween(220)) + scaleOut(tween(220), targetScale = 1.03f))
+        },
+        label = "auth_gate_morph"
+    ) { loggedIn ->
+        if (!loggedIn) {
+            LoginGateScreen(onLoginSuccess = { isLoggedIn = true })
+        } else {
+            TeleBotApp(onLogout = {
+                store.setTdlibLoggedIn(false)
+                isLoggedIn = false
+            })
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TeleBotApp() {
+fun TeleBotApp(onLogout: () -> Unit) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(1) } // default ke tab Bot
+    var selectedTab by remember { mutableIntStateOf(1) }
     var lastBackPress by remember { mutableLongStateOf(0L) }
 
-    // Back handler: pindah ke tab Bot dulu, tekan 2x untuk keluar
     BackHandler {
         if (selectedTab != 1) {
             selectedTab = 1
@@ -114,10 +142,7 @@ fun TeleBotApp() {
         bottomBar = {
             Column(Modifier.background(TgSurface)) {
                 HorizontalDivider(color = TgBorder, thickness = 1.dp)
-                NavigationBar(
-                    containerColor = TgSurface,
-                    tonalElevation = 0.dp
-                ) {
+                NavigationBar(containerColor = TgSurface, tonalElevation = 0.dp) {
                     tabs.forEachIndexed { index, (label, icon) ->
                         NavigationBarItem(
                             selected = selectedTab == index,
@@ -143,17 +168,23 @@ fun TeleBotApp() {
             }
         }
     ) { padding ->
-        Box(
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(220)) { 18 })
+                    .togetherWith(fadeOut(tween(150)))
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .imePadding()
-        ) {
-            when (selectedTab) {
+                .imePadding(),
+            label = "tab_morph"
+        ) { tab ->
+            when (tab) {
                 0 -> ChatWhitelistScreen()
                 1 -> BotManagerScreen()
                 2 -> LogConsoleScreen()
-                3 -> AccountScreen()
+                3 -> AccountScreen(onLogout = onLogout)
             }
         }
     }
