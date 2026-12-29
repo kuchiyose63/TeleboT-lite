@@ -2,39 +2,40 @@ package com.mastiwul.telebot
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mastiwul.telebot.ui.AccountScreen
 import com.mastiwul.telebot.ui.BotManagerScreen
 import com.mastiwul.telebot.ui.ChatWhitelistScreen
 import com.mastiwul.telebot.ui.LogConsoleScreen
-
-private val TgBg = Color(0xFF0E1621)
-private val TgSurface = Color(0xFF17212B)
-private val TgAccent = Color(0xFF2AABEE)
-private val TgText = Color(0xFFF5F5F5)
-private val TgSub = Color(0xFF7F91A4)
+import com.mastiwul.telebot.ui.theme.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(0xFF17212B.toInt()),
+            navigationBarStyle = SystemBarStyle.dark(0xFF17212B.toInt())
+        )
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = TgAccent,
-                    background = TgBg,
-                    surface = TgSurface,
-                    onBackground = TgText,
-                    onSurface = TgText
-                )
-            ) {
+            TeleBotTheme {
                 TeleBotApp()
             }
         }
@@ -55,36 +56,67 @@ fun TeleBotApp() {
     Scaffold(
         containerColor = TgBg,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("TeleBot Lite", fontWeight = FontWeight.Bold, color = TgText)
-                        Text(
-                            "v${BuildConfig.VERSION_NAME} (b${BuildConfig.VERSION_CODE}) • Mas Tiwul",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TgSub
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = TgSurface)
-            )
+            Column(Modifier.background(TgSurface)) {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(TgGreen)
+                            )
+                            Column {
+                                Text(
+                                    "TeleBot Lite",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = TgText
+                                )
+                                Text(
+                                    "v${BuildConfig.VERSION_NAME} (b${BuildConfig.VERSION_CODE}) • Mas Tiwul",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TgSub
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = TgSurface)
+                )
+                HorizontalDivider(color = TgBorder, thickness = 1.dp)
+            }
         },
         bottomBar = {
-            NavigationBar(containerColor = TgSurface) {
-                tabs.forEachIndexed { index, (label, icon) ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = TgAccent,
-                            selectedTextColor = TgAccent,
-                            unselectedIconColor = TgSub,
-                            unselectedTextColor = TgSub,
-                            indicatorColor = TgAccent.copy(alpha = 0.15f)
+            Column(Modifier.background(TgSurface)) {
+                HorizontalDivider(color = TgBorder, thickness = 1.dp)
+                NavigationBar(
+                    containerColor = TgSurface,
+                    tonalElevation = 0.dp
+                ) {
+                    tabs.forEachIndexed { index, (label, icon) ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = {
+                                Text(
+                                    label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = TgAccent,
+                                selectedTextColor = TgAccent,
+                                unselectedIconColor = TgSub,
+                                unselectedTextColor = TgSub,
+                                indicatorColor = TgAccentSoft
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -93,6 +125,7 @@ fun TeleBotApp() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
         ) {
             when (selectedTab) {
                 0 -> ChatWhitelistScreen()
