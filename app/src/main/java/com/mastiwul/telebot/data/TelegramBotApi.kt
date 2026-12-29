@@ -40,21 +40,40 @@ object TelegramBotApi {
                     val latency = System.currentTimeMillis() - start
                     val text = res.body?.string().orEmpty()
                     val json = runCatching { JSONObject(text) }.getOrNull()
+                    val ok = json?.optBoolean("ok", false) == true
+                    val desc = json?.optString("description", "").orEmpty()
+
+                    val logType = when {
+                        !ok -> "ERR"
+                        method.contains("Webhook", ignoreCase = true) -> "WEBHOOK"
+                        method.startsWith("get") -> "IN"
+                        else -> "OUT"
+                    }
+                    AppLogStore.add(
+                        logType,
+                        method,
+                        if (ok) "HTTP ${res.code} • ${latency} ms"
+                        else "HTTP ${res.code} • ${desc.ifBlank { "Gagal" }} (${latency} ms)"
+                    )
+
                     ApiResult(
-                        ok = json?.optBoolean("ok", false) == true,
+                        ok = ok,
                         statusCode = res.code,
                         latencyMs = latency,
                         rawJson = text,
-                        description = json?.optString("description", "").orEmpty()
+                        description = desc
                     )
                 }
             } catch (e: Exception) {
+                val latency = System.currentTimeMillis() - start
+                val msg = e.message ?: "Gagal terhubung"
+                AppLogStore.add("ERR", method, "$msg (${latency} ms)")
                 ApiResult(
                     ok = false,
                     statusCode = -1,
-                    latencyMs = System.currentTimeMillis() - start,
+                    latencyMs = latency,
                     rawJson = "",
-                    description = e.message ?: "Gagal terhubung"
+                    description = msg
                 )
             }
         }
@@ -67,8 +86,10 @@ object TelegramBotApi {
     suspend fun setWebhook(token: String, url: String) =
         call(token, "setWebhook", JSONObject().put("url", url.trim()))
 
-    suspend fun getUpdates(token: String, limit: Int = 10) =
+    suspend fun getUpdates(token: String, limit: Int = 15) =
         call(token, "getUpdates", JSONObject().put("limit", limit))
+
+    suspend fun getMyCommands(token: String) = call(token, "getMyCommands")
 
     suspend fun setMyName(token: String, name: String) =
         call(token, "setMyName", JSONObject().put("name", name.trim()))
