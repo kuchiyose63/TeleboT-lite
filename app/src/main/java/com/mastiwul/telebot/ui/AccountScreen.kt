@@ -3,9 +3,11 @@ package com.mastiwul.telebot.ui
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -17,22 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mastiwul.telebot.data.AppLogStore
 import com.mastiwul.telebot.data.BotStore
 import com.mastiwul.telebot.data.SavedBot
 import com.mastiwul.telebot.data.TdlibBridge
 import com.mastiwul.telebot.data.TelegramBotApi
+import com.mastiwul.telebot.ui.theme.*
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
-
-private val TgBg = Color(0xFF0E1621)
-private val TgSurface = Color(0xFF17212B)
-private val TgAccent = Color(0xFF2AABEE)
-private val TgGreen = Color(0xFF4ADE80)
-private val TgYellow = Color(0xFFFACC15)
-private val TgRed = Color(0xFFF87171)
-private val TgSub = Color(0xFF7F91A4)
 
 @Composable
 fun AccountScreen() {
@@ -43,11 +39,6 @@ fun AccountScreen() {
     val tdlibReady = remember { TdlibBridge.isNativeLibraryBundled() }
     var apiId by remember { mutableStateOf(store.getApiId()) }
     var apiHash by remember { mutableStateOf(store.getApiHash()) }
-    var phone by remember { mutableStateOf(store.getPhone()) }
-    var loginStep by remember { mutableIntStateOf(if (store.isTdlibLoggedIn()) 3 else 0) }
-    var otpCode by remember { mutableStateOf("") }
-    var twoFaPass by remember { mutableStateOf("") }
-
     var newPin by remember { mutableStateOf("") }
     var pasteText by remember { mutableStateOf("") }
     var detectedToken by remember { mutableStateOf<String?>(null) }
@@ -59,8 +50,14 @@ fun AccountScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 1. Status TDLib
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TgSurface,
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(
@@ -70,14 +67,15 @@ fun AccountScreen() {
                         )
                         Text(
                             if (tdlibReady) "TDLib Native Aktif (arm64-v8a)" else "Mode Ringan (Bot API Saja)",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = TgText
                         )
                     }
                     Text(
                         if (tdlibReady)
-                            "libtdjni.so terdeteksi. Siap dipakai login nomor HP & baca chat @BotFather langsung."
+                            "libtdjni.so sudah terdeteksi. Siap dihubungkan ke login OTP asli."
                         else
-                            "libtdjni.so belum dibundel di jniLibs/arm64-v8a/. Semua fitur Bot Manager Pro & Whitelist tetap jalan normal tanpa TDLib.",
+                            "libtdjni.so belum tersedia di repo. Semua fitur Bot Manager, Webhook, Inspector, & Whitelist tetap berjalan penuh.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TgSub
                     )
@@ -85,110 +83,14 @@ fun AccountScreen() {
             }
         }
 
+        // 2. Pintasan @BotFather & Auto-Tangkap Token
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Kredensial TDLib (my.telegram.org)", fontWeight = FontWeight.Bold, color = TgAccent)
-                    OutlinedTextField(
-                        value = apiId,
-                        onValueChange = { apiId = it },
-                        label = { Text("api_id") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = apiHash,
-                        onValueChange = { apiHash = it },
-                        label = { Text("api_hash") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = {
-                            store.setApiId(apiId)
-                            store.setApiHash(apiHash)
-                            AppLogStore.add("IN", "TDLib Config", "api_id & api_hash disimpan")
-                            Toast.makeText(context, "Kredensial disimpan", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = TgAccent)
-                    ) { Text("Simpan Kredensial") }
-                }
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Login Akun Telegram (Opsional)", fontWeight = FontWeight.Bold, color = TgAccent)
-                    when (loginStep) {
-                        0 -> {
-                            OutlinedTextField(
-                                value = phone,
-                                onValueChange = { phone = it },
-                                label = { Text("Nomor HP (+628...)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    if (phone.startsWith("+") && phone.length >= 10) {
-                                        store.setPhone(phone)
-                                        loginStep = 1
-                                        AppLogStore.add("OUT", "TDLib Auth", "Minta OTP untuk $phone")
-                                    } else {
-                                        Toast.makeText(context, "Gunakan format internasional (+62...)", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Kirim Kode OTP") }
-                        }
-                        1 -> {
-                            Text("Masukkan 5 digit OTP dari Telegram ($phone)", style = MaterialTheme.typography.bodySmall, color = TgSub)
-                            OutlinedTextField(value = otpCode, onValueChange = { otpCode = it }, label = { Text("Kode OTP") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { loginStep = 0 }, modifier = Modifier.weight(1f)) { Text("Kembali") }
-                                Button(onClick = { if (otpCode.length >= 4) loginStep = 2 }, modifier = Modifier.weight(1f)) { Text("Lanjut") }
-                            }
-                        }
-                        2 -> {
-                            OutlinedTextField(
-                                value = twoFaPass,
-                                onValueChange = { twoFaPass = it },
-                                label = { Text("Password 2FA (opsional)") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = {
-                                    store.setTdlibLoggedIn(true)
-                                    loginStep = 3
-                                    AppLogStore.add("IN", "TDLib Auth", "Sesi ditandai aktif ($phone)")
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = TgAccent)
-                            ) { Text("Selesaikan Login") }
-                        }
-                        3 -> {
-                            Text("Terhubung sebagai $phone", color = TgGreen, fontWeight = FontWeight.Bold)
-                            OutlinedButton(
-                                onClick = {
-                                    store.setTdlibLoggedIn(false)
-                                    loginStep = 0
-                                    AppLogStore.add("OUT", "TDLib Auth", "Logout sesi lokal")
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Keluar Sesi", color = TgRed) }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TgSurface,
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -198,7 +100,7 @@ fun AccountScreen() {
                         Text("Pintasan @BotFather", fontWeight = FontWeight.Bold, color = TgAccent)
                         TextButton(onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/BotFather")))
-                        }) { Text("Buka App") }
+                        }) { Text("Buka App", fontSize = 12.sp) }
                     }
                     OutlinedTextField(
                         value = pasteText,
@@ -236,16 +138,60 @@ fun AccountScreen() {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = TgGreen)
-                        ) { Text("Token Terdeteksi! Simpan ke Tab Bot", color = Color.Black) }
+                        ) { Text("Token Terdeteksi! Simpan ke Tab Bot", color = Color.Black, fontWeight = FontWeight.Bold) }
                     }
                 }
             }
         }
 
+        // 3. Kredensial TDLib (Disimpan terenkripsi untuk nanti saat TDLib sudah siap)
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = TgSurface)) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TgSurface,
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Keamanan Token (PIN)", fontWeight = FontWeight.Bold, color = TgAccent)
+                    Text("Kredensial TDLib (my.telegram.org)", fontWeight = FontWeight.Bold, color = TgAccent)
+                    OutlinedTextField(
+                        value = apiId,
+                        onValueChange = { apiId = it },
+                        label = { Text("api_id") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = apiHash,
+                        onValueChange = { apiHash = it },
+                        label = { Text("api_hash (dienkripsi AES-256-GCM)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            store.setApiId(apiId)
+                            store.setApiHash(apiHash)
+                            AppLogStore.add("IN", "TDLib Config", "api_id & api_hash disimpan terenkripsi")
+                            Toast.makeText(context, "Kredensial disimpan", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Simpan Kredensial") }
+                }
+            }
+        }
+
+        // 4. Keamanan PIN
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TgSurface,
+                border = BorderStroke(1.dp, TgBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Keamanan Token (PIN SHA-256)", fontWeight = FontWeight.Bold, color = TgAccent)
                     OutlinedTextField(
                         value = newPin,
                         onValueChange = { newPin = it.filter { c -> c.isDigit() }.take(6) },
